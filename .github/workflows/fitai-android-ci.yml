@@ -83,6 +83,7 @@ jobs:
           PROJECT_DIR="$(dirname "$SETTINGS")"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Recovered Android project: $PROJECT_DIR"
+          python3 scripts/ci/prepare_android_instrumentation.py "$PROJECT_DIR" scripts/ci/android-test/AppLaunchTest.java
           grep -n "versionName\|versionCode\|applicationId" "$PROJECT_DIR/app/build.gradle" || true
 
       - name: Select Gradle runner
