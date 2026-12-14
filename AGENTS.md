@@ -97,3 +97,6 @@ External design skills may be installed with `scripts/install-agent-skills.ps1`.
 - `PRODUCTION GO`: all mandatory gates in `docs/QA_RELEASE_GATES.md` pass with no unresolved P0/P1 defect.
 
 Never collapse these into a single vague “tested” status.
+
+## UB-Mode — revisión complementaria
+Antes de cambios de código y auditorías, consultar `.agents/skills/ub-mode/SKILL.md` junto con las skills obligatorias. Mantener repositorio legacy y archivos de recuperación; no afirmar que fuente Android o APK está recuperada hasta verificarla. No crear otra autoridad FitAI, migrar fuente ni alterar gates. No ampliar permisos, instalar herramientas automáticamente ni hacer push directo a main. Las métricas no ejecutadas son NOT VERIFIED.
