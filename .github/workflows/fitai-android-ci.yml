@@ -34,6 +34,8 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: '' # Install only the pinned API 36 toolchain in the next step.
 
       - name: Install Android API 36 build tools
         shell: bash
@@ -81,6 +83,7 @@ jobs:
           PROJECT_DIR="$(dirname "$SETTINGS")"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
           echo "Recovered Android project: $PROJECT_DIR"
+          python3 scripts/ci/prepare_android_instrumentation.py "$PROJECT_DIR" scripts/ci/android-test/AppLaunchTest.java
           grep -n "versionName\|versionCode\|applicationId" "$PROJECT_DIR/app/build.gradle" || true
 
       - name: Select Gradle runner
@@ -145,6 +148,20 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Require runner KVM for Android emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! -c /dev/kvm ]]; then
+            echo "::error::This runner does not expose /dev/kvm; Android instrumentation requires acceleration."
+            exit 1
+          fi
+          if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
+            sudo chown "$(id -u):$(id -g)" /dev/kvm
+            sudo chmod u+rw /dev/kvm
+          fi
+          test -r /dev/kvm && test -w /dev/kvm
+
       - name: Emulator instrumentation + launch smoke
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -153,21 +170,9 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
+          disable-linux-hw-accel: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: |
-            set -euo pipefail
-            cd "$PROJECT_DIR"
-            "$GRADLE_CMD" --stacktrace --no-daemon connectedProDebugAndroidTest
-            APK="$(find app/build/outputs/apk -type f -name '*pro*debug*.apk' -print -quit)"
-            if [[ -z "$APK" ]]; then APK="$(find app/build/outputs/apk -type f -name '*.apk' -print -quit)"; fi
-            test -n "$APK"
-            AAPT="${ANDROID_HOME}/build-tools/36.0.0/aapt"
-            PKG="$($AAPT dump badging "$APK" | sed -n "s/package: name='\([^']*\)'.*/\1/p" | head -n1)"
-            adb install -r "$APK"
-            adb shell am force-stop "$PKG" || true
-            adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1
-            sleep 4
-            adb shell pidof "$PKG"
+          script: bash scripts/ci/android_emulator_smoke.sh
 
       - name: Upload Android test reports
         if: always()
